@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Gasóleo — Portugal &amp; Descontos Parceiros</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased selection:bg-blue-100 selection:text-blue-900">
+
+    <!-- Cabeçalho -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-blue-600 text-white font-bold text-lg shadow-sm">⛽</span>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">Calculadora de Gasóleo — Portugal</h1>
+                    <p class="text-xs sm:text-sm text-slate-500">Postos por concelho, descontos parceiros e custo líquido real</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <span id="dgegBadge" class="hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span id="dgegBadgeText">DGEG: —</span>
+                </span>
+                <button id="btnOpenImportDgeg" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition active:scale-95 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    Importar JSON DGEG
+                </button>
+                <button id="btnRefreshPrices" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition active:scale-95 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    Atualizar preços
+                </button>
+                <button id="btnReset" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95 cursor-pointer">
+                    Repor localidade
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <!-- Modal / Painel de Importação JSON DGEG -->
+        <div id="dgegModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900">Importar Preços Reais (JSON DGEG)</h2>
+                        <p class="text-xs text-slate-500">Compatível com o ficheiro <code class="px-1.5 py-0.5 rounded bg-slate-100 font-mono text-[11px]">precos_dgeg.json</code> gerado pelo script Python.</p>
+                    </div>
+                    <button id="btnCloseDgegModal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer" aria-label="Fechar">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <div class="p-5 overflow-y-auto space-y-4">
+                    <!-- Upload de ficheiro + botão exemplo -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-emerald-300 bg-emerald-50/50">
+                        <div class="space-y-1">
+                            <div class="text-xs font-bold text-emerald-900">1. Carregar ficheiro .json</div>
+                            <input id="dgegFileInput" type="file" accept=".json,application/json" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 file:cursor-pointer">
+                        </div>
+                        <button id="btnDownloadSampleJson" type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-emerald-800 border border-emerald-300 shadow-sm transition cursor-pointer whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            Descarregar exemplo JSON
+                        </button>
+                    </div>
+
+                    <!-- Colar JSON diretamente -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label for="dgegJsonTextarea" class="text-xs font-bold text-slate-700">2. Ou cola o conteúdo JSON aqui</label>
+                            <button id="btnLoadSampleToTextarea" type="button" class="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer">Preencher com exemplo</button>
+                        </div>
+                        <textarea id="dgegJsonTextarea" rows="7" placeholder='{ "atualizado_em": "2026-12-26T01:36:00+00:00", "fonte": "api_json", "concelhos": { "Maia": [ ... ] } }'
+                                  class="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white font-mono text-[11px] text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                    </div>
+
+                    <!-- Opção de criação automática -->
+                    <label class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
+                        <input id="dgegAutoCreate" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer">
+                        <div class="text-xs">
+                            <div class="font-bold text-slate-900">Criar automaticamente concelhos e postos novos</div>
+                            <div class="text-slate-500">Se o JSON tiver um concelho ou marca que ainda não exista na calculadora, adiciona-o automaticamente.</div>
+                        </div>
+                    </label>
+
+                    <!-- Relatório / Feedback -->
+                    <div id="dgegImportFeedback" class="hidden rounded-xl p-3 text-xs font-medium border"></div>
+                </div>
+
+                <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                    <button id="btnCancelDgegModal" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 transition cursor-pointer">
+                        Fechar
+                    </button>
+                    <button id="btnProcessDgegJson" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+                        Importar e Atualizar Preços
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- Nota transparente DGEG -->
+        <div class="rounded-2xl bg-amber-50 border border-amber-200/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-amber-900">
+            <div class="flex items-start gap-2.5">
+                <svg class="w-4 h-4 text-amber-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <p>
+                    <strong>Preços de referência editáveis:</strong> por restrições de segurança do navegador (CORS), este ficheiro offline não acede diretamente à API ao vivo da DGEG. Os valores são pré-preenchidos com médias de referência e ficam guardados no teu navegador.
+                </p>
+            </div>
+            <a href="https://precoscombustiveis.dgeg.gov.pt/" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1 font-bold text-amber-800 hover:text-amber-950 underline underline-offset-2 whitespace-nowrap self-start sm:self-center">
+                Consultar DGEG
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            </a>
+        </div>
+
+        <!-- Seletor de Localidade com Pesquisa/Autocompletar -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex-shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900">Localidade em Portugal</h2>
+                        <p id="locationMetaText" class="text-[11px] text-slate-500">Pesquisa qualquer concelho ou cria uma nova paragem de viagem.</p>
+                    </div>
+                </div>
+
+                <!-- Pesquisa com autocompletar -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1 lg:max-w-2xl">
+                    <div class="relative flex-1">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                        <input id="locationSearch" type="text" list="portugalLocationsList" autocomplete="off"
+                               placeholder="Pesquisar localidade (ex: Seia, Lisboa, Faro, Pedrouços...)"
+                               class="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white focus:bg-white text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <datalist id="portugalLocationsList"></datalist>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button id="btnManageStations" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer whitespace-nowrap">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                            Adicionar / Editar postos
+                        </button>
+                        <button id="btnAddLoc" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition shadow-sm cursor-pointer whitespace-nowrap">
+                            + Nova
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra rápida de localidades principais + seletor -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[11px] font-semibold text-slate-400 mr-1">Rápido:</span>
+                    <div id="quickCities" class="flex items-center gap-1.5 flex-wrap"></div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label for="locationSelect" class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Todas:</label>
+                    <select id="locationSelect" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer max-w-[220px]"></select>
+                    <button id="btnDeleteLoc" type="button" title="Eliminar localidade personalizada" class="hidden p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Painel inline para Adicionar Nova Localidade -->
+            <div id="locationFormPanel" class="hidden pt-4 border-t border-slate-100">
+                <form id="locationForm" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                    <input id="locationNameInput" type="text" placeholder="Ex: Ponte de Lima, Lousã, Tavira, Torres Vedras..." maxlength="60"
+                           class="flex-1 px-3.5 py-2.5 rounded-xl border border-blue-300 bg-blue-50/40 text-sm font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <div class="flex items-center gap-2">
+                        <button type="submit" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition cursor-pointer">
+                            Criar Localidade
+                        </button>
+                        <button type="button" id="btnCancelLocForm" class="flex-1 sm:flex-none px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                            Cancelar
+                        </button>
+                    </div>
+                </form>
+                <p class="text-[11px] text-slate-500 mt-1.5">A nova localidade começa com os postos e preços da localidade atual; podes ajustá-los logo a seguir.</p>
+            </div>
+
+            <!-- Painel inline: Adicionar / Editar Postos desta Localidade -->
+            <div id="manageStationsPanel" class="hidden pt-4 border-t border-slate-200 space-y-4">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Postos associados a <span id="manageLocName" class="text-blue-600"></span></h3>
+                        <p class="text-[11px] text-slate-500">Marca apenas as gasolineiras que existem nesta localidade ou adiciona um posto específico manualmente.</p>
+                    </div>
+                    <button id="btnCloseManageStations" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">
+                        Fechar
+                    </button>
+                </div>
+
+                <!-- Grelha de checkboxes de redes disponíveis -->
+                <div id="stationManagerCheckboxes" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5"></div>
+
+                <!-- Adicionar posto personalizado manualmente -->
+                <form id="customStationForm" class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <input id="customStationName" type="text" placeholder="Adicionar posto específico (ex: Repsol N17, Posto Cooperativa...)" maxlength="40"
+                           class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <input id="customStationSimple" type="number" step="0.001" min="0.500" max="5.000" value="1.899" aria-label="Preço Gasóleo Simples"
+                           class="w-full sm:w-28 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Gasóleo Simples (€/L)">
+                    <input id="customStationPremium" type="number" step="0.001" min="0.500" max="5.000" value="1.969" aria-label="Preço Gasóleo Aditivado"
+                           class="w-full sm:w-28 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Gasóleo Aditivado (€/L)">
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer whitespace-nowrap">
+                        + Adicionar Posto
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Painel de Controlos Globais -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                <!-- Modo de cálculo -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Modo de Cálculo</label>
+                    <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-xl">
+                        <button id="modeLiters" type="button" class="py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer bg-white text-slate-900 shadow-sm">
+                            Por Litros (L)
+                        </button>
+                        <button id="modeEuros" type="button" class="py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            Por Valor (€)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quantidade / Valor + Slider -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label id="amountLabel" for="amountInput" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Quantidade (Litros)</label>
+                        <span id="sliderValueBadge" class="text-xs font-extrabold text-blue-700">50 L</span>
+                    </div>
+                    <div class="relative">
+                        <input id="amountInput" type="number" step="1" min="1" max="200" value="50"
+                               class="w-full pl-4 pr-12 py-2 rounded-xl border border-slate-300 bg-white text-slate-900 font-bold text-base focus:outline-none focus:ring-2 focus:ring-blue-500 transition">
+                        <span id="amountUnit" class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">L</span>
+                    </div>
+                    <input id="amountSlider" type="range" min="10" max="100" step="1" value="50" class="w-full accent-blue-600 cursor-pointer">
+                    <div class="flex gap-1.5 flex-wrap" id="quickPresets"></div>
+                </div>
+
+                <!-- Tipo de Gasóleo -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Tipo de Gasóleo</label>
+                    <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-xl">
+                        <button id="fuelSimple" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer bg-white text-slate-900 shadow-sm">
+                            Simples
+                            <span class="block text-[10px] font-medium text-slate-500">Referência DGEG</span>
+                        </button>
+                        <button id="fuelPremium" type="button" class="py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                            Aditivado
+                            <span class="block text-[10px] font-medium text-slate-500">Especial / Premium</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cartões & Parcerias com valores configuráveis -->
+            <div class="pt-4 border-t border-slate-100">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Cartões &amp; Parcerias Ativas</span>
+                    <span class="text-[11px] text-slate-500">Podes ajustar o desconto (€/L) de cada cartão consoante a campanha da semana.</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Cartão Continente (Galp) -->
+                    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 hover:bg-slate-50 transition flex flex-col justify-between gap-2">
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input id="cardContinente" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">Cartão Continente</div>
+                                <div class="text-[11px] text-slate-500">Galp • Saldo Continente</div>
+                            </div>
+                        </label>
+                        <div class="pl-6 flex items-center gap-1.5">
+                            <span class="text-[11px] text-slate-500">Saldo:</span>
+                            <input id="continenteRate" type="number" step="0.01" min="0" max="0.50" value="0.25"
+                                   class="w-20 text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <span class="text-[11px] text-slate-500">€/L</span>
+                        </div>
+                    </div>
+
+                    <!-- DECO PROteste (Moeve / ex-Cepsa) -->
+                    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 hover:bg-slate-50 transition flex flex-col justify-between gap-2">
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input id="cardDeco" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">DECO PROteste</div>
+                                <div class="text-[11px] text-slate-500">Moeve (ex-Cepsa) • gow</div>
+                            </div>
+                        </label>
+                        <div class="pl-6 space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] text-slate-500">Total:</span>
+                                <input id="decoRate" type="number" step="0.01" min="0" max="0.50" value="0.20"
+                                       class="w-20 text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <span class="text-[11px] text-slate-500">€/L</span>
+                            </div>
+                            <label class="flex items-center gap-1.5 cursor-pointer text-[11px] text-slate-600">
+                                <input id="moeveVoucher" type="checkbox" class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                                <span>Vale 6 € (≥ 25 L)</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Cartão FNAC (Repsol) -->
+                    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 hover:bg-slate-50 transition flex flex-col justify-between gap-2">
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input id="cardFnac" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">Cartão FNAC</div>
+                                <div class="text-[11px] text-slate-500">Repsol • My Repsol + FNAC</div>
+                            </div>
+                        </label>
+                        <div class="pl-6 space-y-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] text-slate-500">Total:</span>
+                                <input id="fnacRate" type="number" step="0.01" min="0" max="0.50" value="0.13"
+                                       class="w-20 text-xs font-bold bg-white border border-slate-200 rounded-lg px-2 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                <span class="text-[11px] text-slate-500">€/L</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500">0,06 direto + resto em saldo</div>
+                        </div>
+                    </div>
+
+                    <!-- Via Verde (bp) -->
+                    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/70 hover:bg-slate-50 transition flex flex-col justify-between gap-2">
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input id="cardViaVerde" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer">
+                            <div>
+                                <div class="text-sm font-bold text-slate-900">Via Verde</div>
+                                <div class="text-[11px] text-slate-500">bp • Saldo portagens</div>
+                            </div>
+                        </label>
+                        <div class="pl-6 space-y-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] text-slate-500">Simp/Adit:</span>
+                                <input id="viaVerdeSimpleRate" type="number" step="0.01" min="0" max="0.30" value="0.05"
+                                       class="w-14 text-xs font-bold bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Simples (€/L)">
+                                <input id="viaVerdePremiumRate" type="number" step="0.01" min="0" max="0.30" value="0.10"
+                                       class="w-14 text-xs font-bold bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" title="Aditivado (€/L)">
+                            </div>
+                            <div class="text-[10px] text-slate-500">€/L em saldo Via Verde</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Cartão de Destaque: Melhor Opção -->
+        <section id="bestBanner" class="rounded-2xl bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-600 text-white p-5 sm:p-6 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4"></section>
+
+        <!-- Gráfico Comparativo de Preço Efetivo (€/L) -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6">
+            <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">Preço Líquido Real por Litro (€/L)</h2>
+                    <p class="text-[11px] text-slate-500">Mostra apenas os postos selecionados na localidade atual.</p>
+                </div>
+                <span id="chartCountBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600"></span>
+            </div>
+            <div id="chartContainer" class="space-y-3"></div>
+        </section>
+
+        <!-- Lista / Cartões de Comparação Ordenados -->
+        <section class="space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2 px-1">
+                <h2 class="text-base font-bold text-slate-900">Postos em <span id="resultsLocTitle" class="text-blue-700"></span></h2>
+                <span id="calcSummaryText" class="text-xs font-medium text-slate-500"></span>
+            </div>
+
+            <div id="resultsContainer" class="grid grid-cols-1 gap-3"></div>
+        </section>
+
+        <!-- Toast notification (sem alert()) -->
+        <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>
+    </main>
+
+    <footer class="max-w-6xl mx-auto px-4 sm:px-6 pb-10 pt-2 text-center text-[11px] text-slate-400">
+        Calculadora de simulação local para Portugal • Dados guardados no navegador (localStorage) • Confirme os preços afixados na bomba.
+    </footer>
+
+    <script>
+        const STORAGE_KEY = 'calculadora_gasoleo_portugal_v3';
+
+        // Catálogo global de redes de abastecimento em Portugal
+        const STATION_CATALOG = {
+            galp:        { id: 'galp',        name: 'Galp',                 short: 'Galp',        defaultSimple: 1.969, defaultPremium: 2.049 },
+            moeve:       { id: 'moeve',       name: 'Moeve (ex-Cepsa)',     short: 'Moeve',       defaultSimple: 1.979, defaultPremium: 2.049 },
+            repsol:      { id: 'repsol',      name: 'Repsol',               short: 'Repsol',      defaultSimple: 1.969, defaultPremium: 2.039 },
+            bp:          { id: 'bp',          name: 'bp',                   short: 'bp',          defaultSimple: 1.989, defaultPremium: 2.069 },
+            prio:        { id: 'prio',        name: 'PRIO',                 short: 'PRIO',        defaultSimple: 1.859, defaultPremium: 1.919 },
+            auchan:      { id: 'auchan',      name: 'Auchan Energy',        short: 'Auchan',      defaultSimple: 1.839, defaultPremium: 1.899 },
+            intermarche: { id: 'intermarche', name: 'Intermarché',          short: 'Intermarché', defaultSimple: 1.849, defaultPremium: 1.909 },
+            eleclerc:    { id: 'eleclerc',    name: 'E.Leclerc',            short: 'E.Leclerc',   defaultSimple: 1.844, defaultPremium: 1.904 },
+            pingodoce:   { id: 'pingodoce',   name: 'Pingo Doce / bp',      short: 'P. Doce',     defaultSimple: 1.959, defaultPremium: 2.039 },
+            alvesbandeira:{ id: 'alvesbandeira', name: 'Alves Bandeira',    short: 'A. Bandeira', defaultSimple: 1.889, defaultPremium: 1.949 },
+            oz:          { id: 'oz',          name: 'OZ Energia',           short: 'OZ Energia',  defaultSimple: 1.879, defaultPremium: 1.939 },
+            petroprix:   { id: 'petroprix',   name: 'Petroprix',            short: 'Petroprix',   defaultSimple: 1.829, defaultPremium: 1.889 },
+            q8:          { id: 'q8',          name: 'Q8',                   short: 'Q8',          defaultSimple: 1.949, defaultPremium: 2.029 }
+        };
+
+        // Função auxiliar para gerar preços iniciais com ligeiro ajuste regional realista
+        function buildPrices(stationIds, delta = 0) {
+            const prices = {};
+            stationIds.forEach(id => {
+                const cat = STATION_CATALOG[id];
+                if (cat) {
+                    prices[id] = {
+                        simple: Number((cat.defaultSimple + delta).toFixed(3)),
+                        premium: Number((cat.defaultPremium + delta).toFixed(3))
+                    };
+                }
+            });
+            return prices;
+        }
+
+        // Base de dados integrada de localidades de Portugal (norte a sul e ilhas)
+        const DEFAULT_PORTUGAL_LOCATIONS = [
+            { id: 'pedroucos_maia', name: 'Pedrouços / Maia', region: 'Porto', stationIds: ['prio', 'bp', 'moeve', 'galp', 'repsol', 'auchan', 'intermarche'], delta: 0.000 },
+            { id: 'porto',          name: 'Porto',            region: 'Porto', stationIds: ['galp', 'moeve', 'repsol', 'bp', 'prio', 'auchan', 'petroprix'], delta: -0.010 },
+            { id: 'matosinhos',     name: 'Matosinhos',       region: 'Porto', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche'], delta: -0.005 },
+            { id: 'gondomar',       name: 'Gondomar',         region: 'Porto', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche'], delta: 0.000 },
+            { id: 'vn_gaia',        name: 'Vila Nova de Gaia',region: 'Porto', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche', 'eleclerc'], delta: -0.005 },
+            { id: 'braga',          name: 'Braga',            region: 'Minho', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc', 'auchan'], delta: -0.005 },
+            { id: 'guimaraes',      name: 'Guimarães',        region: 'Minho', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc'], delta: 0.000 },
+            { id: 'aveiro',         name: 'Aveiro',           region: 'Centro', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche', 'alvesbandeira'], delta: 0.000 },
+            { id: 'coimbra',        name: 'Coimbra',          region: 'Centro', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche', 'alvesbandeira'], delta: 0.000 },
+            { id: 'viseu',          name: 'Viseu',            region: 'Centro', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc', 'alvesbandeira'], delta: 0.005 },
+            { id: 'seia',           name: 'Seia',             region: 'Guarda', stationIds: ['galp', 'repsol', 'bp', 'intermarche', 'prio'], delta: 0.010 },
+            { id: 'guarda',         name: 'Guarda',           region: 'Guarda', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'intermarche', 'eleclerc', 'prio'], delta: 0.010 },
+            { id: 'covilha',        name: 'Covilhã',          region: 'Castelo Branco', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'intermarche', 'eleclerc', 'prio'], delta: 0.010 },
+            { id: 'castelo_branco', name: 'Castelo Branco',   region: 'Castelo Branco', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'intermarche', 'prio', 'alvesbandeira'], delta: 0.005 },
+            { id: 'leiria',         name: 'Leiria',           region: 'Centro', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc', 'alvesbandeira'], delta: -0.005 },
+            { id: 'santarem',       name: 'Santarém',         region: 'Ribatejo', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc'], delta: 0.000 },
+            { id: 'lisboa',         name: 'Lisboa',           region: 'Lisboa', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'q8', 'auchan'], delta: 0.005 },
+            { id: 'sintra',         name: 'Sintra',           region: 'Lisboa', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche'], delta: 0.000 },
+            { id: 'cascais',        name: 'Cascais',          region: 'Lisboa', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan'], delta: 0.015 },
+            { id: 'almada',         name: 'Almada',           region: 'Setúbal', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche'], delta: 0.000 },
+            { id: 'setubal',        name: 'Setúbal',          region: 'Setúbal', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche'], delta: 0.000 },
+            { id: 'evora',          name: 'Évora',            region: 'Alentejo', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc'], delta: 0.010 },
+            { id: 'beja',           name: 'Beja',             region: 'Alentejo', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'intermarche', 'prio'], delta: 0.010 },
+            { id: 'faro',           name: 'Faro',             region: 'Algarve', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'auchan', 'intermarche'], delta: 0.010 },
+            { id: 'portimao',       name: 'Portimão',         region: 'Algarve', stationIds: ['galp', 'repsol', 'bp', 'moeve', 'prio', 'intermarche', 'eleclerc'], delta: 0.010 },
+            { id: 'funchal',        name: 'Funchal',          region: 'Madeira', stationIds: ['galp', 'repsol', 'bp'], delta: -0.050 },
+            { id: 'ponta_delgada',  name: 'Ponta Delgada',    region: 'Açores', stationIds: ['galp', 'repsol', 'bp'], delta: -0.080 }
+        ].map(loc => ({
+            id: loc.id,
+            name: loc.name,
+            region: loc.region,
+            isCustom: false,
+            stationIds: [...loc.stationIds],
+            selectedIds: [...loc.stationIds],
+            customStations: [],
+            prices: buildPrices(loc.stationIds, loc.delta)
+        }));
+
+        const QUICK_CITY_IDS = ['pedroucos_maia', 'seia', 'porto', 'coimbra', 'lisboa', 'faro'];
+
+        let state = {
+            locations: [],
+            activeLocationId: 'pedroucos_maia',
+            mode: 'liters',
+            amount: 50,
+            fuelType: 'simple',
+            lastDgegUpdate: null,
+            lastDgegSource: null
+        };
+
+        function clone(obj) {
+            return JSON.parse(JSON.stringify(obj));
+        }
+
+        function loadLocations() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed.locations) && parsed.locations.length > 0) {
+                        state.locations = parsed.locations;
+                        state.activeLocationId = parsed.activeLocationId || parsed.locations[0].id;
+                        state.lastDgegUpdate = parsed.lastDgegUpdate || null;
+                        state.lastDgegSource = parsed.lastDgegSource || null;
+                        return;
+                    }
+                }
+            } catch (err) {
+                console.warn('Erro ao carregar localStorage:', err);
+            }
+            state.locations = clone(DEFAULT_PORTUGAL_LOCATIONS);
+            state.activeLocationId = 'pedroucos_maia';
+        }
+
+        function saveLocations() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    locations: state.locations,
+                    activeLocationId: state.activeLocationId,
+                    lastDgegUpdate: state.lastDgegUpdate,
+                    lastDgegSource: state.lastDgegSource
+                }));
+            } catch (err) {
+                console.warn('Erro ao guardar localStorage:', err);
+            }
+        }
+
+        function getActiveLocation() {
+            let loc = state.locations.find(l => l.id === state.activeLocationId);
+            if (!loc) {
+                loc = state.locations[0];
+                state.activeLocationId = loc.id;
+            }
+            if (!Array.isArray(loc.selectedIds)) loc.selectedIds = [...loc.stationIds];
+            if (!Array.isArray(loc.customStations)) loc.customStations = [];
+            return loc;
+        }
+
+        function getStationMeta(loc, stationId) {
+            if (STATION_CATALOG[stationId]) return STATION_CATALOG[stationId];
+            return (loc.customStations || []).find(s => s.id === stationId) || { id: stationId, name: stationId, short: stationId };
+        }
+
+        // Toast notification (substitui alert())
+        let toastTimer = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+        }
+
+        function fmtEUR(value) {
+            return value.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        }
+        function fmtEUR3(value) {
+            return value.toLocaleString('pt-PT', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' €/L';
+        }
+
+        // Referências DOM
+        const locationSearch = document.getElementById('locationSearch');
+        const portugalLocationsList = document.getElementById('portugalLocationsList');
+        const locationSelect = document.getElementById('locationSelect');
+        const quickCities = document.getElementById('quickCities');
+        const locationMetaText = document.getElementById('locationMetaText');
+        const btnDeleteLoc = document.getElementById('btnDeleteLoc');
+
+        const btnAddLoc = document.getElementById('btnAddLoc');
+        const locationFormPanel = document.getElementById('locationFormPanel');
+        const locationForm = document.getElementById('locationForm');
+        const locationNameInput = document.getElementById('locationNameInput');
+        const btnCancelLocForm = document.getElementById('btnCancelLocForm');
+
+        const btnManageStations = document.getElementById('btnManageStations');
+        const manageStationsPanel = document.getElementById('manageStationsPanel');
+        const btnCloseManageStations = document.getElementById('btnCloseManageStations');
+        const manageLocName = document.getElementById('manageLocName');
+        const stationManagerCheckboxes = document.getElementById('stationManagerCheckboxes');
+        const customStationForm = document.getElementById('customStationForm');
+        const customStationName = document.getElementById('customStationName');
+        const customStationSimple = document.getElementById('customStationSimple');
+        const customStationPremium = document.getElementById('customStationPremium');
+
+        const modeLitersBtn = document.getElementById('modeLiters');
+        const modeEurosBtn = document.getElementById('modeEuros');
+        const amountLabel = document.getElementById('amountLabel');
+        const amountInput = document.getElementById('amountInput');
+        const amountSlider = document.getElementById('amountSlider');
+        const sliderValueBadge = document.getElementById('sliderValueBadge');
+        const amountUnit = document.getElementById('amountUnit');
+        const quickPresets = document.getElementById('quickPresets');
+        const fuelSimpleBtn = document.getElementById('fuelSimple');
+        const fuelPremiumBtn = document.getElementById('fuelPremium');
+        const btnReset = document.getElementById('btnReset');
+        const btnRefreshPrices = document.getElementById('btnRefreshPrices');
+
+        // Referências DOM: Importação JSON DGEG
+        const dgegBadge = document.getElementById('dgegBadge');
+        const dgegBadgeText = document.getElementById('dgegBadgeText');
+        const btnOpenImportDgeg = document.getElementById('btnOpenImportDgeg');
+        const dgegModal = document.getElementById('dgegModal');
+        const btnCloseDgegModal = document.getElementById('btnCloseDgegModal');
+        const btnCancelDgegModal = document.getElementById('btnCancelDgegModal');
+        const dgegFileInput = document.getElementById('dgegFileInput');
+        const dgegJsonTextarea = document.getElementById('dgegJsonTextarea');
+        const dgegAutoCreate = document.getElementById('dgegAutoCreate');
+        const dgegImportFeedback = document.getElementById('dgegImportFeedback');
+        const btnProcessDgegJson = document.getElementById('btnProcessDgegJson');
+        const btnDownloadSampleJson = document.getElementById('btnDownloadSampleJson');
+        const btnLoadSampleToTextarea = document.getElementById('btnLoadSampleToTextarea');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const resultsLocTitle = document.getElementById('resultsLocTitle');
+        const calcSummaryText = document.getElementById('calcSummaryText');
+
+        // Renderiza datalist, select e botões rápidos
+        function renderLocationControls() {
+            const activeLoc = getActiveLocation();
+
+            portugalLocationsList.innerHTML = state.locations
+                .map(loc => `<option value="${loc.name}">${loc.region || 'Portugal'}</option>`)
+                .join('');
+
+            locationSelect.innerHTML = state.locations
+                .map(loc => `<option value="${loc.id}" ${loc.id === activeLoc.id ? 'selected' : ''}>${loc.name} (${loc.region || 'Custom'})</option>`)
+                .join('');
+
+            locationSearch.value = activeLoc.name;
+            locationMetaText.textContent = `${activeLoc.region || 'Personalizada'} • ${activeLoc.stationIds.length} postos associados (${activeLoc.selectedIds.length} ativos na comparação).`;
+
+            quickCities.innerHTML = QUICK_CITY_IDS.map(id => {
+                const loc = state.locations.find(l => l.id === id);
+                if (!loc) return '';
+                const isActive = loc.id === activeLoc.id;
+                return `<button type="button" data-loc-id="${loc.id}" class="quick-city-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${isActive ? 'bg-blue-600 text-white shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${loc.name.split(' / ')[0]}</button>`;
+            }).join('');
+
+            quickCities.querySelectorAll('.quick-city-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.activeLocationId = btn.dataset.locId;
+                    saveLocations();
+                    renderLocationControls();
+                    renderStationManager();
+                    calculateAndRender();
+                });
+            });
+
+            btnDeleteLoc.classList.toggle('hidden', !activeLoc.isCustom);
+        }
+
+        // Renderiza checkboxes para gerir quais postos existem na localidade
+        function renderStationManager() {
+            const loc = getActiveLocation();
+            manageLocName.textContent = loc.name;
+
+            const allIds = [...Object.keys(STATION_CATALOG), ...(loc.customStations || []).map(c => c.id)];
+
+            stationManagerCheckboxes.innerHTML = allIds.map(id => {
+                const meta = getStationMeta(loc, id);
+                const existsInLoc = loc.stationIds.includes(id);
+                return `
+                    <label class="flex items-center gap-2 p-2.5 rounded-xl border cursor-pointer transition text-xs font-semibold ${existsInLoc ? 'bg-blue-50 border-blue-300 text-blue-900' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'}">
+                        <input type="checkbox" data-manage-id="${id}" ${existsInLoc ? 'checked' : ''} class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer">
+                        <span class="truncate">${meta.name}</span>
+                    </label>
+                `;
+            }).join('');
+
+            stationManagerCheckboxes.querySelectorAll('input[data-manage-id]').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const id = e.target.dataset.manageId;
+                    if (e.target.checked) {
+                        if (!loc.stationIds.includes(id)) loc.stationIds.push(id);
+                        if (!loc.selectedIds.includes(id)) loc.selectedIds.push(id);
+                        if (!loc.prices[id]) {
+                            const cat = STATION_CATALOG[id];
+                            loc.prices[id] = {
+                                simple: cat ? cat.defaultSimple : 1.899,
+                                premium: cat ? cat.defaultPremium : 1.969
+                            };
+                        }
+                    } else {
+                        if (loc.stationIds.length <= 1) {
+                            e.target.checked = true;
+                            showToast('A localidade precisa de pelo menos 1 posto associado.');
+                            return;
+                        }
+                        loc.stationIds = loc.stationIds.filter(s => s !== id);
+                        loc.selectedIds = loc.selectedIds.filter(s => s !== id);
+                    }
+                    saveLocations();
+                    renderLocationControls();
+                    renderStationManager();
+                    calculateAndRender();
+                });
+            });
+        }
+
+        function renderPresets() {
+            const values = state.mode === 'liters' ? [25, 40, 50, 60] : [20, 40, 50, 80];
+            const unit = state.mode === 'liters' ? 'L' : '€';
+            quickPresets.innerHTML = values.map(v => `
+                <button type="button" data-preset="${v}" class="preset-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+                    ${v} ${unit}
+                </button>
+            `).join('');
+
+            quickPresets.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const val = parseFloat(btn.dataset.preset);
+                    state.amount = val;
+                    amountInput.value = val;
+                    amountSlider.value = Math.min(Number(amountSlider.max), Math.max(Number(amountSlider.min), val));
+                    sliderValueBadge.textContent = `${val} ${unit}`;
+                    calculateAndRender();
+                });
+            });
+        }
+
+        function updateToggleStyles() {
+            const activeClass = 'bg-white text-slate-900 shadow-sm';
+            const inactiveClass = 'text-slate-600 hover:text-slate-900';
+
+            if (state.mode === 'liters') {
+                modeLitersBtn.className = `py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer ${activeClass}`;
+                modeEurosBtn.className = `py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer ${inactiveClass}`;
+                amountLabel.textContent = 'Quantidade (Litros)';
+                amountUnit.textContent = 'L';
+                amountSlider.min = 10;
+                amountSlider.max = 100;
+                sliderValueBadge.textContent = `${state.amount} L`;
+            } else {
+                modeEurosBtn.className = `py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer ${activeClass}`;
+                modeLitersBtn.className = `py-2 px-3 rounded-lg text-sm font-semibold transition cursor-pointer ${inactiveClass}`;
+                amountLabel.textContent = 'Orçamento na Bomba (€)';
+                amountUnit.textContent = '€';
+                amountSlider.min = 10;
+                amountSlider.max = 150;
+                sliderValueBadge.textContent = `${state.amount} €`;
+            }
+
+            if (state.fuelType === 'simple') {
+                fuelSimpleBtn.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${activeClass}`;
+                fuelPremiumBtn.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${inactiveClass}`;
+            } else {
+                fuelPremiumBtn.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${activeClass}`;
+                fuelSimpleBtn.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${inactiveClass}`;
+            }
+        }
+
+        function computeResults() {
+            const loc = getActiveLocation();
+            const rawAmount = parseFloat(amountInput.value);
+            const amount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 50;
+
+            const useContinente = cardContinente.checked;
+            const continenteVal = Math.max(0, parseFloat(continenteRate.value) || 0);
+            const useDeco = cardDeco.checked;
+            const decoVal = Math.max(0, parseFloat(decoRate.value) || 0);
+            const useMoeveVoucher = moeveVoucher.checked;
+            const useFnac = cardFnac.checked;
+            const fnacTotalVal = Math.max(0, parseFloat(fnacRate.value) || 0);
+            const useViaVerde = cardViaVerde.checked;
+            const vvSimpleVal = Math.max(0, parseFloat(viaVerdeSimpleRate.value) || 0);
+            const vvPremiumVal = Math.max(0, parseFloat(viaVerdePremiumRate.value) || 0);
+
+            const allStations = loc.stationIds.map(stationId => {
+                const meta = getStationMeta(loc, stationId);
+                const stationPrices = loc.prices[stationId] || { simple: 1.90, premium: 1.97 };
+                const basePrice = stationPrices[state.fuelType];
+                const isSelected = loc.selectedIds.includes(stationId);
+
+                let directDiscPerL = 0;
+                let cashbackPerL = 0;
+                let extraCashbackFlat = 0;
+                let partnerNote = 'Preço base (sem cartão parceiro)';
+
+                if (stationId === 'galp' && useContinente) {
+                    cashbackPerL = continenteVal;
+                    partnerNote = `Cartão Continente (${continenteVal.toFixed(2).replace('.', ',')} €/L saldo)`;
+                } else if (stationId === 'moeve' && useDeco) {
+                    cashbackPerL = decoVal;
+                    partnerNote = `DECO PROteste + Moeve gow (${decoVal.toFixed(2).replace('.', ',')} €/L)`;
+                } else if (stationId === 'repsol' && useFnac) {
+                    directDiscPerL = Math.min(0.06, fnacTotalVal);
+                    cashbackPerL = Math.max(0, fnacTotalVal - directDiscPerL);
+                    partnerNote = `My Repsol + Cartão FNAC (${fnacTotalVal.toFixed(2).replace('.', ',')} €/L)`;
+                } else if ((stationId === 'bp' || stationId === 'pingodoce') && useViaVerde) {
+                    cashbackPerL = state.fuelType === 'simple' ? vvSimpleVal : vvPremiumVal;
+                    partnerNote = `Via Verde (${cashbackPerL.toFixed(2).replace('.', ',')} €/L saldo portagens)`;
+                }
+
+                const effectivePumpPrice = Math.max(0.01, basePrice - directDiscPerL);
+                let liters = 0;
+                let payAtPump = 0;
+
+                if (state.mode === 'liters') {
+                    liters = amount;
+                    payAtPump = liters * effectivePumpPrice;
+                } else {
+                    payAtPump = amount;
+                    liters = payAtPump / effectivePumpPrice;
+                }
+
+                const cashbackTotal = liters * cashbackPerL;
+                if (stationId === 'moeve' && useDeco && useMoeveVoucher && liters >= 25) {
+                    extraCashbackFlat = 6.00;
+                    partnerNote += ' + Vale 6 €';
+                }
+
+                const totalCashback = cashbackTotal + extraCashbackFlat;
+                const netCost = Math.max(0, payAtPump - totalCashback);
+                const effectivePricePerL = liters > 0 ? netCost / liters : basePrice;
+                const totalDiscountPerL = liters > 0 ? (directDiscPerL + (totalCashback / liters)) : 0;
+
+                return {
+                    id: stationId,
+                    name: meta.name,
+                    isSelected,
+                    basePrice,
+                    liters,
+                    directDiscPerL,
+                    cashbackPerL: liters > 0 ? (totalCashback / liters) : 0,
+                    totalDiscountPerL,
+                    payAtPump,
+                    totalCashback,
+                    netCost,
+                    effectivePricePerL,
+                    partnerNote
+                };
+            });
+
+            // Ordena: selecionados primeiro por custo efetivo, depois desselecionados
+            const activeResults = allStations.filter(s => s.isSelected).sort((a, b) => a.effectivePricePerL - b.effectivePricePerL);
+            const inactiveResults = allStations.filter(s => !s.isSelected).sort((a, b) => a.effectivePricePerL - b.effectivePricePerL);
+
+            return { activeResults, inactiveResults, allOrdered: [...activeResults, ...inactiveResults], amount, loc };
+        }
+
+        function calculateAndRender() {
+            const { activeResults, allOrdered, amount, loc } = computeResults();
+
+            resultsLocTitle.textContent = loc.name;
+            calcSummaryText.textContent = `${activeResults.length}/${loc.stationIds.length} postos ativos • ${state.mode === 'liters' ? `${amount} L` : fmtEUR(amount)} • Gasóleo ${state.fuelType === 'simple' ? 'Simples' : 'Aditivado'}`;
+            chartCountBadge.textContent = `${activeResults.length} postos ativos`;
+
+            if (activeResults.length === 0) {
+                bestBanner.innerHTML = `
+                    <div>
+                        <h2 class="text-xl font-extrabold">Nenhum posto selecionado em ${loc.name}</h2>
+                        <p class="text-blue-100 text-xs sm:text-sm mt-1">Ativa pelo menos um posto abaixo para calcular a melhor opção.</p>
+                    </div>
+                `;
+                chartContainer.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Sem postos ativos para apresentar no gráfico.</p>`;
+            } else {
+                const best = activeResults[0];
+                const second = activeResults[1];
+                const diffText = second
+                    ? `Poupa <strong>${fmtEUR(second.netCost - best.netCost)}</strong> face ao 2.º (${second.name})`
+                    : 'Único posto selecionado nesta localidade';
+
+                bestBanner.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-bold uppercase tracking-wider">
+                            ★ Melhor opção em ${loc.name}
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">${best.name}</h2>
+                        <p class="text-blue-100 text-xs sm:text-sm">${best.partnerNote} • ${diffText}</p>
+                    </div>
+                    <div class="flex items-end sm:flex-col sm:items-end justify-between border-t sm:border-t-0 border-white/20 pt-3 sm:pt-0 gap-1">
+                        <div class="text-left sm:text-right">
+                            <div class="text-[11px] uppercase tracking-wider text-blue-100 font-semibold">Custo Líquido Real</div>
+                            <div class="text-2xl sm:text-3xl font-extrabold">${fmtEUR(best.netCost)}</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] text-blue-100">Bomba: ${fmtEUR(best.payAtPump)}</span>
+                            <span class="inline-block bg-white text-blue-800 font-bold text-xs sm:text-sm px-2.5 py-1 rounded-lg shadow-sm">
+                                ${fmtEUR3(best.effectivePricePerL)}
+                            </span>
+                        </div>
+                    </div>
+                `;
+
+                const minPrice = Math.min(...activeResults.map(r => r.effectivePricePerL));
+                const maxPrice = Math.max(...activeResults.map(r => r.effectivePricePerL));
+                const scaleMin = Math.max(0, minPrice - 0.12);
+                const scaleRange = Math.max(0.05, maxPrice - scaleMin);
+
+                chartContainer.innerHTML = activeResults.map((r, idx) => {
+                    const pct = Math.min(100, Math.max(20, ((r.effectivePricePerL - scaleMin) / scaleRange) * 100));
+                    const isBest = idx === 0;
+                    return `
+                        <div class="flex items-center gap-3">
+                            <div class="w-28 sm:w-36 text-xs sm:text-sm font-semibold text-slate-700 truncate">${r.name}</div>
+                            <div class="flex-1 bg-slate-100 rounded-full h-7 relative overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300 flex items-center justify-end pr-2.5 text-[11px] font-bold text-white ${isBest ? 'bg-blue-600' : 'bg-slate-400'}" style="width: ${pct.toFixed(1)}%">
+                                    ${fmtEUR3(r.effectivePricePerL)}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const bestActive = activeResults[0];
+            resultsContainer.innerHTML = allOrdered.map(r => {
+                const activeRank = r.isSelected ? activeResults.findIndex(x => x.id === r.id) + 1 : null;
+                const isBest = activeRank === 1;
+                const diffEUR = (r.isSelected && bestActive) ? (r.netCost - bestActive.netCost) : 0;
+                const diffLabel = !r.isSelected ? 'Desativado' : (isBest ? 'Melhor opção' : `+${fmtEUR(diffEUR)}`);
+                const diffClass = !r.isSelected
+                    ? 'bg-slate-100 text-slate-400 border-slate-200'
+                    : (isBest ? 'bg-blue-100 text-blue-800 border-blue-200' : 'bg-slate-100 text-slate-700 border-slate-200');
+
+                return `
+                    <div class="rounded-2xl border p-4 sm:p-5 transition ${!r.isSelected ? 'bg-slate-50/70 border-slate-200 opacity-65' : (isBest ? 'bg-white border-blue-500 ring-1 ring-blue-500/30 shadow-md' : 'bg-white border-slate-200 shadow-sm')}">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div class="flex items-start sm:items-center gap-3 lg:w-1/4">
+                                <input type="checkbox" data-toggle-station="${r.id}" ${r.isSelected ? 'checked' : ''}
+                                       title="Incluir ou excluir este posto da comparação"
+                                       class="mt-1 sm:mt-0 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer flex-shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-xs font-extrabold ${isBest ? 'text-blue-600' : 'text-slate-400'}">${activeRank ? `#${activeRank}` : '—'}</span>
+                                        <h3 class="text-base font-bold text-slate-900 truncate">${r.name}</h3>
+                                        ${isBest ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-600 text-white uppercase">Vencedor</span>' : ''}
+                                    </div>
+                                    <p class="text-[11px] text-slate-500 truncate">${r.partnerNote}</p>
+                                    <div class="mt-2 flex items-center gap-1.5">
+                                        <label for="price-${r.id}" class="text-[11px] font-semibold text-slate-500">Preço:</label>
+                                        <input id="price-${r.id}" data-station="${r.id}" type="number" step="0.001" min="0.500" max="5.000" value="${r.basePrice.toFixed(3)}"
+                                               class="price-input w-24 px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                        <span class="text-[11px] text-slate-400 font-medium">€/L</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 text-xs">
+                                <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Desconto / L</div>
+                                    <div class="text-sm font-bold text-blue-700 mt-0.5">-${r.totalDiscountPerL.toFixed(3).replace('.', ',')} €/L</div>
+                                    <div class="text-[10px] text-slate-500 mt-0.5">Dir: ${r.directDiscPerL.toFixed(2).replace('.', ',')} • Saldo: ${r.cashbackPerL.toFixed(2).replace('.', ',')}</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Pagar na Bomba</div>
+                                    <div class="text-sm font-bold text-slate-900 mt-0.5">${fmtEUR(r.payAtPump)}</div>
+                                    <div class="text-[10px] text-slate-500 mt-0.5">${r.liters.toFixed(2).replace('.', ',')} L</div>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Saldo / Vale</div>
+                                    <div class="text-sm font-bold text-emerald-700 mt-0.5">${fmtEUR(r.totalCashback)}</div>
+                                    <div class="text-[10px] text-slate-500 mt-0.5">Retorno diferido</div>
+                                </div>
+                                <div class="rounded-xl p-2.5 border ${isBest ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'}">
+                                    <div class="text-[10px] font-semibold uppercase tracking-wide ${isBest ? 'text-blue-700' : 'text-slate-400'}">Custo Líquido</div>
+                                    <div class="text-sm font-extrabold ${isBest ? 'text-blue-900' : 'text-slate-900'} mt-0.5">${fmtEUR(r.netCost)}</div>
+                                    <div class="text-[10px] font-semibold ${isBest ? 'text-blue-700' : 'text-slate-500'} mt-0.5">${fmtEUR3(r.effectivePricePerL)}</div>
+                                </div>
+                            </div>
+
+                            <div class="flex lg:flex-col items-center lg:items-end justify-between gap-1 lg:w-28">
+                                <span class="px-2.5 py-1 rounded-xl border text-xs font-extrabold ${diffClass}">${diffLabel}</span>
+                                ${r.isSelected && !isBest && bestActive ? `<span class="text-[10px] text-slate-400">vs. ${bestActive.name}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // Toggle individual por posto
+            resultsContainer.querySelectorAll('input[data-toggle-station]').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const id = e.target.dataset.toggleStation;
+                    if (e.target.checked) {
+                        if (!loc.selectedIds.includes(id)) loc.selectedIds.push(id);
+                    } else {
+                        loc.selectedIds = loc.selectedIds.filter(s => s !== id);
+                    }
+                    saveLocations();
+                    renderLocationControls();
+                    calculateAndRender();
+                });
+            });
+
+            // Edição inline de preços base
+            resultsContainer.querySelectorAll('.price-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const stationId = e.target.dataset.station;
+                    const val = parseFloat(e.target.value);
+                    if (Number.isFinite(val) && val > 0) {
+                        loc.prices[stationId][state.fuelType] = val;
+                        saveLocations();
+                        clearTimeout(input._debounceTimer);
+                        input._debounceTimer = setTimeout(() => {
+                            const activeId = document.activeElement?.id;
+                            const selStart = document.activeElement?.selectionStart;
+                            calculateAndRender();
+                            if (activeId) {
+                                const el = document.getElementById(activeId);
+                                if (el) {
+                                    el.focus();
+                                    try { el.setSelectionRange(selStart, selStart); } catch (_) {}
+                                }
+                            }
+                        }, 350);
+                    }
+                });
+            });
+        }
+
+        // Eventos de pesquisa e seleção de localidade
+        locationSearch.addEventListener('change', () => {
+            const q = locationSearch.value.trim().toLowerCase();
+            if (!q) return;
+            const match = state.locations.find(l => l.name.toLowerCase() === q)
+                || state.locations.find(l => l.name.toLowerCase().includes(q));
+            if (match) {
+                state.activeLocationId = match.id;
+                saveLocations();
+                renderLocationControls();
+                renderStationManager();
+                calculateAndRender();
+            } else {
+                showToast(`"${locationSearch.value}" não encontrada — clica em "+ Nova" para adicionar.`);
+            }
+        });
+
+        locationSelect.addEventListener('change', () => {
+            state.activeLocationId = locationSelect.value;
+            saveLocations();
+            renderLocationControls();
+            renderStationManager();
+            calculateAndRender();
+        });
+
+        btnAddLoc.addEventListener('click', () => {
+            locationFormPanel.classList.remove('hidden');
+            locationNameInput.value = '';
+            locationNameInput.focus();
+        });
+
+        btnCancelLocForm.addEventListener('click', () => {
+            locationFormPanel.classList.add('hidden');
+        });
+
+        locationForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = locationNameInput.value.trim();
+            if (!name) return;
+            const current = getActiveLocation();
+            const newId = 'custom_' + Date.now();
+            state.locations.push({
+                id: newId,
+                name,
+                region: 'Personalizada',
+                isCustom: true,
+                stationIds: [...current.stationIds],
+                selectedIds: [...current.selectedIds],
+                customStations: clone(current.customStations || []),
+                prices: clone(current.prices)
+            });
+            state.activeLocationId = newId;
+            saveLocations();
+            locationFormPanel.classList.add('hidden');
+            renderLocationControls();
+            renderStationManager();
+            calculateAndRender();
+            showToast(`Localidade "${name}" adicionada!`);
+        });
+
+        btnDeleteLoc.addEventListener('click', () => {
+            const loc = getActiveLocation();
+            if (!loc.isCustom) return;
+            state.locations = state.locations.filter(l => l.id !== loc.id);
+            state.activeLocationId = state.locations[0].id;
+            saveLocations();
+            renderLocationControls();
+            renderStationManager();
+            calculateAndRender();
+            showToast(`Localidade "${loc.name}" removida.`);
+        });
+
+        // Gestor de postos da localidade
+        btnManageStations.addEventListener('click', () => {
+            manageStationsPanel.classList.toggle('hidden');
+            renderStationManager();
+        });
+        btnCloseManageStations.addEventListener('click', () => {
+            manageStationsPanel.classList.add('hidden');
+        });
+
+        customStationForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const name = customStationName.value.trim();
+            if (!name) return;
+            const simple = parseFloat(customStationSimple.value) || 1.899;
+            const premium = parseFloat(customStationPremium.value) || 1.969;
+            const loc = getActiveLocation();
+            const id = 'st_' + Date.now();
+
+            loc.customStations.push({ id, name, short: name });
+            loc.stationIds.push(id);
+            loc.selectedIds.push(id);
+            loc.prices[id] = { simple, premium };
+            saveLocations();
+
+            customStationName.value = '';
+            renderLocationControls();
+            renderStationManager();
+            calculateAndRender();
+            showToast(`Posto "${name}" adicionado a ${loc.name}!`);
+        });
+
+        // Eventos de simulação
+        modeLitersBtn.addEventListener('click', () => {
+            if (state.mode !== 'liters') {
+                state.mode = 'liters';
+                state.amount = 50;
+                amountInput.value = 50;
+                amountSlider.value = 50;
+                updateToggleStyles();
+                renderPresets();
+                calculateAndRender();
+            }
+        });
+
+        modeEurosBtn.addEventListener('click', () => {
+            if (state.mode !== 'euros') {
+                state.mode = 'euros';
+                state.amount = 50;
+                amountInput.value = 50;
+                amountSlider.value = 50;
+                updateToggleStyles();
+                renderPresets();
+                calculateAndRender();
+            }
+        });
+
+        fuelSimpleBtn.addEventListener('click', () => {
+            state.fuelType = 'simple';
+            updateToggleStyles();
+            calculateAndRender();
+        });
+
+        fuelPremiumBtn.addEventListener('click', () => {
+            state.fuelType = 'premium';
+            updateToggleStyles();
+            calculateAndRender();
+        });
+
+        amountInput.addEventListener('input', () => {
+            const val = parseFloat(amountInput.value) || 0;
+            state.amount = val;
+            amountSlider.value = Math.min(Number(amountSlider.max), Math.max(Number(amountSlider.min), val));
+            sliderValueBadge.textContent = `${val} ${state.mode === 'liters' ? 'L' : '€'}`;
+            calculateAndRender();
+        });
+
+        amountSlider.addEventListener('input', () => {
+            const val = parseFloat(amountSlider.value);
+            state.amount = val;
+            amountInput.value = val;
+            sliderValueBadge.textContent = `${val} ${state.mode === 'liters' ? 'L' : '€'}`;
+            calculateAndRender();
+        });
+
+        [cardContinente, continenteRate, cardDeco, decoRate, moeveVoucher, cardFnac, fnacRate, cardViaVerde, viaVerdeSimpleRate, viaVerdePremiumRate].forEach(el => {
+            el.addEventListener('input', calculateAndRender);
+            el.addEventListener('change', calculateAndRender);
+        });
+
+        btnRefreshPrices.addEventListener('click', () => {
+            const loc = getActiveLocation();
+            showToast(`Preços de referência de ${loc.name} atualizados. Confirma valores oficiais na DGEG.`);
+        });
+
+        // Funções de normalização e importação JSON da DGEG
+        function normalizeText(str) {
+            return (str || '')
+                .toString()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/\s+/g, ' ')
+                .trim()
+                .toLowerCase();
+        }
+
+        function mapBrandToStationId(brandOrName) {
+            const t = normalizeText(brandOrName);
+            if (t.includes('galp')) return 'galp';
+            if (t.includes('moeve') || t.includes('cepsa')) return 'moeve';
+            if (t.includes('repsol')) return 'repsol';
+            if (t.includes('pingo doce')) return 'pingodoce';
+            if (t === 'bp' || t.startsWith('bp ') || t.includes(' bp')) return 'bp';
+            if (t.includes('prio')) return 'prio';
+            if (t.includes('auchan')) return 'auchan';
+            if (t.includes('intermarche')) return 'intermarche';
+            if (t.includes('leclerc')) return 'eleclerc';
+            if (t.includes('alves bandeira')) return 'alvesbandeira';
+            if (t.includes('oz energia') || t === 'oz') return 'oz';
+            if (t.includes('petroprix')) return 'petroprix';
+            if (t.includes('q8')) return 'q8';
+            return null;
+        }
+
+        function findLocationByConcelho(concelhoName) {
+            const target = normalizeText(concelhoName);
+            return state.locations.find(loc => {
+                const n = normalizeText(loc.name);
+                if (n === target) return true;
+                const parts = n.split('/').map(p => p.trim());
+                return parts.includes(target);
+            });
+        }
+
+        function getFuelKey(combustivelText) {
+            const c = normalizeText(combustivelText);
+            if (c.includes('especial') || c.includes('aditiv') || c.includes('premium') || c.includes('ultimate') || c.includes('evologic') || c.includes('optima') || c.includes('e+')) {
+                return 'premium';
+            }
+            return 'simple';
+        }
+
+        function renderDgegBadge() {
+            if (!state.lastDgegUpdate) {
+                dgegBadge.classList.add('hidden');
+                return;
+            }
+            let formatted = state.lastDgegUpdate;
+            try {
+                const d = new Date(state.lastDgegUpdate);
+                if (!Number.isNaN(d.getTime())) {
+                    formatted = d.toLocaleString('pt-PT', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        year: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    });
+                }
+            } catch (_) {}
+            dgegBadgeText.textContent = `Última atualização DGEG: ${formatted}`;
+            dgegBadge.classList.remove('hidden');
+        }
+
+        function buildSampleDgegJson() {
+            return {
+                atualizado_em: new Date().toISOString(),
+                fonte: 'api_json_exemplo',
+                concelhos: {
+                    Maia: [
+                        { posto: 'Galp Maia Centro', marca: 'Galp', morada: 'Av. D. Afonso Henriques', combustivel: 'Gasóleo simples', preco_eur_l: 1.689 },
+                        { posto: 'Galp Maia Centro', marca: 'Galp', morada: 'Av. D. Afonso Henriques', combustivel: 'Gasóleo especial', preco_eur_l: 1.769 },
+                        { posto: 'Moeve Circunvalação', marca: 'Cepsa', morada: 'Estr. da Circunvalação', combustivel: 'Gasóleo simples', preco_eur_l: 1.699 },
+                        { posto: 'PRIO Pedrouços', marca: 'PRIO', morada: 'Tv. Nova da Giesta 541', combustivel: 'Gasóleo simples', preco_eur_l: 1.599 },
+                        { posto: 'Auchan Energy Maia', marca: 'Auchan', morada: 'R. Velha de Mandim 67', combustivel: 'Gasóleo simples', preco_eur_l: 1.579 }
+                    ],
+                    Porto: [
+                        { posto: 'Repsol Areosa', marca: 'Repsol', morada: 'Av. Fernão Magalhães', combustivel: 'Gasóleo simples', preco_eur_l: 1.679 },
+                        { posto: 'bp Porto', marca: 'bp', morada: 'R. de Constituição', combustivel: 'Gasóleo simples', preco_eur_l: 1.709 }
+                    ],
+                    Seia: [
+                        { posto: 'Intermarché Seia', marca: 'Intermarché', morada: 'EN 17 Seia', combustivel: 'Gasóleo simples', preco_eur_l: 1.619 },
+                        { posto: 'Galp Seia', marca: 'Galp', morada: 'Av. 1.º de Maio', combustivel: 'Gasóleo simples', preco_eur_l: 1.719 }
+                    ]
+                }
+            };
+        }
+
+        function setImportFeedback(type, message) {
+            dgegImportFeedback.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-900', 'bg-rose-50', 'border-rose-200', 'text-rose-900');
+            if (type === 'success') {
+                dgegImportFeedback.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+            } else {
+                dgegImportFeedback.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+            }
+            dgegImportFeedback.innerHTML = message;
+        }
+
+        function processDgegPayload(rawText) {
+            let payload;
+            try {
+                payload = JSON.parse(rawText);
+            } catch (err) {
+                setImportFeedback('error', `JSON inválido: ${err.message}`);
+                return;
+            }
+
+            if (!payload || typeof payload !== 'object' || !payload.concelhos || typeof payload.concelhos !== 'object') {
+                setImportFeedback('error', 'Formato não reconhecido. Espera-se um objeto com a chave <code>concelhos</code> (ex.: gerado por <code>atualizar_precos_dgeg.py</code>).');
+                return;
+            }
+
+            const autoCreate = dgegAutoCreate.checked;
+            let updatedLocations = 0;
+            let createdLocations = 0;
+            let updatedStations = 0;
+            let createdStations = 0;
+
+            Object.entries(payload.concelhos).forEach(([concelhoName, items]) => {
+                if (!Array.isArray(items) || items.length === 0) return;
+
+                let loc = findLocationByConcelho(concelhoName);
+                let locTouched = false;
+
+                if (!loc) {
+                    if (!autoCreate) return;
+                    const newId = 'dgeg_' + normalizeText(concelhoName).replace(/[^a-z0-9]+/g, '_') + '_' + Date.now().toString().slice(-4);
+                    loc = {
+                        id: newId,
+                        name: concelhoName.trim(),
+                        region: 'DGEG',
+                        isCustom: true,
+                        stationIds: [],
+                        selectedIds: [],
+                        customStations: [],
+                        prices: {}
+                    };
+                    state.locations.push(loc);
+                    createdLocations++;
+                    locTouched = true;
+                }
+
+                // Agrupa pelo menor preço encontrado para cada marca + tipo de combustível neste concelho
+                const bestPricesByStation = {};
+                items.forEach(item => {
+                    const price = parseFloat(item.preco_eur_l ?? item.preco ?? item.price);
+                    if (!Number.isFinite(price) || price <= 0) return;
+
+                    const fuelKey = getFuelKey(item.combustivel || 'Gasóleo simples');
+                    const mappedId = mapBrandToStationId(item.marca || item.posto || '');
+                    let targetId = mappedId;
+
+                    if (!targetId) {
+                        const existingCustom = (loc.customStations || []).find(
+                            cs => normalizeText(cs.name) === normalizeText(item.posto || item.marca || '')
+                        );
+                        if (existingCustom) {
+                            targetId = existingCustom.id;
+                        } else if (autoCreate && (item.posto || item.marca)) {
+                            const label = (item.posto || item.marca).trim();
+                            targetId = 'st_' + normalizeText(label).replace(/[^a-z0-9]+/g, '_') + '_' + Math.floor(Math.random() * 1000);
+                            if (!Array.isArray(loc.customStations)) loc.customStations = [];
+                            loc.customStations.push({ id: targetId, name: label, short: label });
+                            loc.stationIds.push(targetId);
+                            loc.selectedIds.push(targetId);
+                            loc.prices[targetId] = { simple: price, premium: Number((price + 0.07).toFixed(3)) };
+                            createdStations++;
+                            locTouched = true;
+                        } else {
+                            return;
+                        }
+                    }
+
+                    if (!bestPricesByStation[targetId]) bestPricesByStation[targetId] = {};
+                    if (bestPricesByStation[targetId][fuelKey] === undefined || price < bestPricesByStation[targetId][fuelKey]) {
+                        bestPricesByStation[targetId][fuelKey] = Number(price.toFixed(3));
+                    }
+                });
+
+                Object.entries(bestPricesByStation).forEach(([stationId, fuelObj]) => {
+                    const existsInLoc = loc.stationIds.includes(stationId);
+                    if (!existsInLoc) {
+                        if (!autoCreate) return;
+                        loc.stationIds.push(stationId);
+                        if (!loc.selectedIds.includes(stationId)) loc.selectedIds.push(stationId);
+                        createdStations++;
+                    }
+                    if (!loc.prices[stationId]) {
+                        const cat = STATION_CATALOG[stationId];
+                        loc.prices[stationId] = {
+                            simple: cat ? cat.defaultSimple : 1.899,
+                            premium: cat ? cat.defaultPremium : 1.969
+                        };
+                    }
+                    if (fuelObj.simple !== undefined) loc.prices[stationId].simple = fuelObj.simple;
+                    if (fuelObj.premium !== undefined) loc.prices[stationId].premium = fuelObj.premium;
+                    updatedStations++;
+                    locTouched = true;
+                });
+
+                if (locTouched) updatedLocations++;
+            });
+
+            state.lastDgegUpdate = payload.atualizado_em || new Date().toISOString();
+            state.lastDgegSource = payload.fonte || 'json_import';
+            saveLocations();
+            renderDgegBadge();
+            renderLocationControls();
+            renderStationManager();
+            calculateAndRender();
+
+            setImportFeedback(
+                'success',
+                `<strong>Importação concluída!</strong><br>
+                Concelhos atualizados: <strong>${updatedLocations}</strong> (novos: <strong>${createdLocations}</strong>)<br>
+                Postos atualizados: <strong>${updatedStations}</strong> (novos: <strong>${createdStations}</strong>)`
+            );
+            showToast(`DGEG importada: ${updatedStations} postos atualizados em ${updatedLocations} concelhos!`);
+        }
+
+        // Eventos do Modal de Importação DGEG
+        function openDgegModal() {
+            dgegImportFeedback.classList.add('hidden');
+            dgegModal.classList.remove('hidden');
+        }
+        function closeDgegModal() {
+            dgegModal.classList.add('hidden');
+        }
+
+        btnOpenImportDgeg.addEventListener('click', openDgegModal);
+        btnCloseDgegModal.addEventListener('click', closeDgegModal);
+        btnCancelDgegModal.addEventListener('click', closeDgegModal);
+        dgegModal.addEventListener('click', (e) => {
+            if (e.target === dgegModal) closeDgegModal();
+        });
+
+        dgegFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                dgegJsonTextarea.value = String(ev.target?.result || '');
+                setImportFeedback('success', `Ficheiro <strong>${file.name}</strong> carregado. Clica em "Importar e Atualizar Preços".`);
+            };
+            reader.onerror = () => setImportFeedback('error', 'Erro ao ler o ficheiro selecionado.');
+            reader.readAsText(file, 'utf-8');
+        });
+
+        btnLoadSampleToTextarea.addEventListener('click', () => {
+            dgegJsonTextarea.value = JSON.stringify(buildSampleDgegJson(), null, 2);
+            dgegImportFeedback.classList.add('hidden');
+        });
+
+        btnDownloadSampleJson.addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(buildSampleDgegJson(), null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'precos_dgeg.json';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast('Exemplo precos_dgeg.json descarregado!');
+        });
+
+        btnProcessDgegJson.addEventListener('click', () => {
+            const text = dgegJsonTextarea.value.trim();
+            if (!text) {
+                setImportFeedback('error', 'Seleciona um ficheiro <code>.json</code> ou cola o conteúdo JSON primeiro.');
+                return;
+            }
+            processDgegPayload(text);
+        });
+
+        // Inicialização
+        loadLocations();
+        renderDgegBadge();
+        renderLocationControls();
+        updateToggleStyles();
+        renderPresets();
+        calculateAndRender();
+    </script>
+</body>
+</html>
